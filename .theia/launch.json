@@ -1,4 +1,14 @@
 {
     "version": "0.2.0",
-    "configurations": []
+    "configurations": [
+        {
+            "name": "MKII Toggle LEDs",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "MKII Toggle LEDs",
+                "resourceId": "/MKII Toggle LEDs"
+            }
+        }
+    ]
 }
