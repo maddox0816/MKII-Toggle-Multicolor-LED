@@ -1,4 +1,5 @@
 #include <ti/devices/msp/msp.h>
+#include <string.h>
 
 #include "../../LP_MSPM0G3507/bsp.h"
 #include "../../LP_MSPM0G3507/timer.h"
@@ -17,22 +18,80 @@
 #define BEEP_TIME_US    500000         
 
 typedef struct {
-    uint32_t frequency;   // Hz; 0 means silence
+    uint32_t frequency;   // Hz 0 means silence
     uint32_t durationMs;  // Duration in milliseconds
 } Note;
 
+//The good ol song 
+// https://explore.lib.virginia.edu/files/original/1e02350685788c895fdd49c775a44b47.jpg
+#define TEMPO_BPM          100U
+#define QUARTER_MS         (60000U / TEMPO_BPM)
+#define EIGHTH_MS          (QUARTER_MS / 2U)
+#define DOTTED_QUARTER_MS  (QUARTER_MS + EIGHTH_MS)
+#define HALF_MS            (2U * QUARTER_MS)
+#define DOTTED_HALF_MS     (3U * QUARTER_MS)
+
 const Note melody[] = {
-    {262, 400},   // C4
-    {262, 400},   // C4
-    {392, 400},   // G4
-    {392, 400},   // G4
-    {440, 400},   // A4
-    {440, 400},   // A4
-    {392, 800},   // G4
-    {  0, 400}    // Rest
+    //line 1
+    {NOTE_D4, QUARTER_MS},
+    {NOTE_G4, DOTTED_QUARTER_MS}, {NOTE_G4, EIGHTH_MS},
+    {NOTE_G4, QUARTER_MS},        {NOTE_B4, QUARTER_MS},
+    {NOTE_A4, DOTTED_QUARTER_MS}, {NOTE_G4, EIGHTH_MS},
+    {NOTE_A4, QUARTER_MS},        {NOTE_B4, QUARTER_MS},
+    {NOTE_G4, EIGHTH_MS},         {NOTE_G4, DOTTED_QUARTER_MS},
+    {NOTE_B4, QUARTER_MS},        {NOTE_D5, QUARTER_MS},
+    {NOTE_E5, DOTTED_HALF_MS},
+
+    //line 2
+    {NOTE_E5, QUARTER_MS},
+    {NOTE_D5, DOTTED_QUARTER_MS}, {NOTE_B4, EIGHTH_MS},
+    {NOTE_B4, QUARTER_MS},        {NOTE_G4, QUARTER_MS},
+    {NOTE_A4, DOTTED_QUARTER_MS}, {NOTE_G4, EIGHTH_MS},
+    {NOTE_A4, QUARTER_MS},        {NOTE_B4, QUARTER_MS},
+    {NOTE_G4, DOTTED_QUARTER_MS}, {NOTE_E4, EIGHTH_MS},
+    {NOTE_E4, QUARTER_MS},        {NOTE_D4, QUARTER_MS},
+    {NOTE_G4, HALF_MS},          {0, QUARTER_MS},
+
+    //line 3
+    {NOTE_E5, QUARTER_MS},
+    {NOTE_D5, DOTTED_QUARTER_MS}, {NOTE_B4, EIGHTH_MS},
+    {NOTE_B4, DOTTED_QUARTER_MS}, {NOTE_G4, EIGHTH_MS},
+    {NOTE_A4, DOTTED_QUARTER_MS}, {NOTE_G4, EIGHTH_MS},
+    {NOTE_A4, QUARTER_MS},        {NOTE_E5, QUARTER_MS},
+    {NOTE_D5, DOTTED_QUARTER_MS}, {NOTE_B4, EIGHTH_MS},
+    {NOTE_B4, DOTTED_QUARTER_MS}, {NOTE_D5, EIGHTH_MS},
+    {NOTE_E5, DOTTED_HALF_MS},
+
+    //line 4
+    {NOTE_E5, QUARTER_MS},
+    {NOTE_D5, DOTTED_QUARTER_MS}, {NOTE_B4, EIGHTH_MS},
+    {NOTE_B4, QUARTER_MS},        {NOTE_G4, QUARTER_MS},
+    {NOTE_A4, DOTTED_QUARTER_MS}, {NOTE_G4, EIGHTH_MS},
+    {NOTE_A4, QUARTER_MS},        {NOTE_B4, EIGHTH_MS},
+    {NOTE_B4, EIGHTH_MS},
+    {NOTE_G4, DOTTED_QUARTER_MS}, {NOTE_E4, EIGHTH_MS},
+    {NOTE_E4, QUARTER_MS},        {NOTE_D4, QUARTER_MS},
+    {NOTE_G4, DOTTED_HALF_MS}
 };
 
 #define MELODY_LENGTH (sizeof(melody) / sizeof(melody[0]))
+
+//match to each note
+char lyrics[][21] = {
+    //line 1
+    "The", "good", "old", "song", "of", "Wah-", "hoo-", "wah",
+    "we'll", "sing", "it", "o'er", "and", "o'er",
+    //line 2
+    "It", "cheers", "our", "hearts", "and", "warms", "our", "blood",
+    "to", "hear", "them", "shout", "and", "roar", "",
+    //line 3
+    "We", "come", "from", "old", "Vir-", "gin-", "i-", "a",
+    "where", "all", "is", "bright", "and", "gay",
+    //line 4
+    "Let's", "all", "join", "hands", "and", "give", "a", "yell",
+    "for", "the", "dear", "old", "U-", "V-", "a."
+};
+
 
 // // Global variable for Timer G8 interrupt callback function.
 // Callback_s TimerG8 = {(void *) 0, TimerG8CallbackFunction};
@@ -92,16 +151,32 @@ uint32_t TimerClock;
 void ShowNote(uint32_t frequency)
 {
     switch (frequency) {
-        case 262:
-            LCD_DrawString(0, 2, "C4   ", LCD_YELLOW);
+        case NOTE_D4:
+            LCD_DrawString(0, 2, "D4   ", LCD_YELLOW);
             break;
 
-        case 392:
+        case NOTE_E4:
+            LCD_DrawString(0, 2, "E4   ", LCD_YELLOW);
+            break;
+
+        case NOTE_G4:
             LCD_DrawString(0, 2, "G4   ", LCD_YELLOW);
             break;
 
-        case 440:
+        case NOTE_A4:
             LCD_DrawString(0, 2, "A4   ", LCD_YELLOW);
+            break;
+
+        case NOTE_B4:
+            LCD_DrawString(0, 2, "B4   ", LCD_YELLOW);
+            break;
+
+        case NOTE_D5:
+            LCD_DrawString(0, 2, "D5   ", LCD_YELLOW);
+            break;
+
+        case NOTE_E5:
+            LCD_DrawString(0, 2, "E5   ", LCD_YELLOW);
             break;
 
         case 0:
@@ -111,6 +186,23 @@ void ShowNote(uint32_t frequency)
         default:
             LCD_DrawString(0, 2, "?    ", LCD_WHITE);
             break;
+    }
+}
+
+void ShowLyric(const char *text)
+{
+    //mathh to center the text
+    uint32_t length = strlen(text);
+    uint8_t size = (length <= 10U) ? 2U : 1U;
+    int16_t width = (int16_t)(length * 6U * size);
+    int16_t x = (128 - width) / 2;
+
+    //clear previous
+    LCD_FillRect(0, 40, 128, 16, LCD_BLACK);
+    //write next one big
+    for (uint32_t i = 0; i < length; i++) {
+        LCD_DrawCharS(x, 40, text[i], LCD_WHITE, LCD_BLACK, size);
+        x += 6 * size;
     }
 }
 
@@ -157,7 +249,7 @@ int main(void)
 
     LCD_Init();
     LCD_FillScreen(LCD_BLACK);
-    LCD_DrawString(0, 0, "Now playing:", LCD_WHITE);
+    LCD_DrawString(0, 0, "The Good Old Song", LCD_WHITE);
 
     // Configure Timer A1 to generate the tone on the buzzer.
     ScalingFactor = (PWMTimerClockConfig.divideRatio + 1) * (PWMTimerClockConfig.prescale + 1);
@@ -186,6 +278,7 @@ int main(void)
 
     while (1) {
         for (uint32_t i = 0; i < MELODY_LENGTH; i++) {
+            ShowLyric(lyrics[i]);
             PlayNote(
                 melody[i].frequency,
                 melody[i].durationMs
