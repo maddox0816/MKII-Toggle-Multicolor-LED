@@ -1,1 +1,25 @@
-Debug
+# Ignore CCS build output folders
+Debug/
+Release/
+.codex/
+# Ignore CCS-generated configuration and metadata
+*.launches/
+*.launch
+settings/
+metadata/
+# Ignore workspace-specific files
+*.log
+*.tmp
+*.bak
+# Ignore compiler-generated files
+*.obj
+*.map
+*.out
+# Ignore generated binaries and executables
+binaries/
+sensor_cc1310lp/
+# Ignore local configuration files
+*.ccsproject
+*.cproject
+# Ignore backup and autosave files
+*~
