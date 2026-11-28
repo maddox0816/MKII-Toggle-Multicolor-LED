@@ -142,7 +142,7 @@ void PlayNote(uint32_t frequency, uint32_t duration_ms){
     UpdateDutyCycle(PWM_TIMER, &PWMTimerPWMConfig);
 
     //have delay between notes
-    ClockDelay(20);
+    ClockDelay_1ms(20);
 
 
 }
