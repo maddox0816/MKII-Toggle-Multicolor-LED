@@ -4,6 +4,7 @@
 #include "../../LP_MSPM0G3507/timer.h"
 #include "../../LP_MSPM0G3507/mspm0g350x_int.h"
 #include "../../LP_MSPM0G3507/tone_pitch.h"
+#include "../../LP_MSPM0G3507/LCD.h"
 
 // Buzzer tone settings
 #define TONE_FREQUENCY  NOTE_A4         
@@ -15,11 +16,26 @@
 #define DELAY_PRESCALE  31             
 #define BEEP_TIME_US    500000         
 
-// Function prototypes
-void TimerG8CallbackFunction(void *CallbackObject);
+typedef struct {
+    uint32_t frequency;   // Hz; 0 means silence
+    uint32_t durationMs;  // Duration in milliseconds
+} Note;
 
-// Global variable for Timer G8 interrupt callback function.
-Callback_s TimerG8 = {(void *) 0, TimerG8CallbackFunction};
+const Note melody[] = {
+    {262, 400},   // C4
+    {262, 400},   // C4
+    {392, 400},   // G4
+    {392, 400},   // G4
+    {440, 400},   // A4
+    {440, 400},   // A4
+    {392, 800},   // G4
+    {  0, 400}    // Rest
+};
+
+#define MELODY_LENGTH (sizeof(melody) / sizeof(melody[0]))
+
+// // Global variable for Timer G8 interrupt callback function.
+// Callback_s TimerG8 = {(void *) 0, TimerG8CallbackFunction};
 
 // Timer G8 used for the beep on/off timing.
 Timer_ClockConfig DelayTimerClockConfig =
@@ -69,8 +85,39 @@ Timer_PWMConfig PWMTimerPWMConfig =
 };
 
 uint32_t ClockFrequency = 32000000;
+uint32_t TimerClock;
 
-void PlayNote(uint32_t frequency, uint32_t duration_us){
+
+
+void ShowNote(uint32_t frequency)
+{
+    switch (frequency) {
+        case 262:
+            LCD_DrawString(0, 2, "C4   ", LCD_YELLOW);
+            break;
+
+        case 392:
+            LCD_DrawString(0, 2, "G4   ", LCD_YELLOW);
+            break;
+
+        case 440:
+            LCD_DrawString(0, 2, "A4   ", LCD_YELLOW);
+            break;
+
+        case 0:
+            LCD_DrawString(0, 2, "Rest ", LCD_WHITE);
+            break;
+
+        default:
+            LCD_DrawString(0, 2, "?    ", LCD_WHITE);
+            break;
+    }
+}
+
+void PlayNote(uint32_t frequency, uint32_t duration_ms){
+    //show note
+    ShowNote(frequency);
+
     //be silent on 0
     if(frequency ==0){
         PWMTimerPWMConfig.duty = 0;
@@ -78,7 +125,7 @@ void PlayNote(uint32_t frequency, uint32_t duration_us){
     }
     else{
         uint32_t ticks = TimerClock / frequency;
-        PWMTimerPWMConfig.period = ticks -1
+        PWMTimerConfig.period = ticks -1;
         PWMTimerPWMConfig.duty = ticks / 2;
         InitializeTimerCompare(PWM_TIMER, &PWMTimerConfig);
         PWM_TIMER->COUNTERREGS.CTR = PWMTimerConfig.period;
@@ -87,26 +134,30 @@ void PlayNote(uint32_t frequency, uint32_t duration_us){
         EnableTimer(PWM_TIMER);
     }
     
-    //delay it from turning off
-    while (duration_us > 0){
-        duration_us -= 1000; 
-        __delay_cycles(ClockFrequency / 1000);
-    }
+    //delay it using builtin function
+    ClockDelay_1ms(duration_ms);
 
     // Turn off the buzzer after the note is played
     PWMTimerPWMConfig.duty = 0;
     UpdateDutyCycle(PWM_TIMER, &PWMTimerPWMConfig);
-    DisableTimer(PWM_TIMER);
+
+    //have delay between notes
+    ClockDelay(20);
+
 
 }
+
 
 
 int main(void)
 {
     uint32_t ScalingFactor;
-    uint32_t TimerClock;
 
     InitializeLaunchpad(ClockFrequency);
+
+    LCD_Init();
+    LCD_FillScreen(LCD_BLACK);
+    LCD_DrawString(0, 0, "Now playing:", LCD_WHITE);
 
     // Configure Timer A1 to generate the tone on the buzzer.
     ScalingFactor = (PWMTimerClockConfig.divideRatio + 1) * (PWMTimerClockConfig.prescale + 1);
@@ -119,18 +170,27 @@ int main(void)
     InitializeTimerPWM(PWM_TIMER, &PWMTimerPWMConfig);
     EnableTimer(PWM_TIMER);
 
-    // Configure Timer G8 to interrupt every BEEP_TIME_US to toggle the tone.
-    __disable_irq();
-    ScalingFactor = (DelayTimerClockConfig.divideRatio + 1) * (DelayTimerClockConfig.prescale + 1);
-    DelayTimerConfig.period = (ClockFrequency / ScalingFactor) / 1000000 * BEEP_TIME_US;
-    InitializeTimerClock(DELAY_TIMER, &DelayTimerClockConfig);
-    InitializeTimerCompare(DELAY_TIMER, &DelayTimerConfig);
-    InitializeTimerInterrupt(DELAY_TIMER, &DelayTimerInterruptConfig);
-    EnableTimer(DELAY_TIMER);
-    __enable_irq();
+    // // Configure Timer G8 to interrupt every BEEP_TIME_US to toggle the tone.
+    // __disable_irq();
+    // ScalingFactor = (DelayTimerClockConfig.divideRatio + 1) * (DelayTimerClockConfig.prescale + 1);
+    // DelayTimerConfig.period = (ClockFrequency / ScalingFactor) / 1000000 * BEEP_TIME_US;
+    // InitializeTimerClock(DELAY_TIMER, &DelayTimerClockConfig);
+    // InitializeTimerCompare(DELAY_TIMER, &DelayTimerConfig);
+    // InitializeTimerInterrupt(DELAY_TIMER, &DelayTimerInterruptConfig);
+    // EnableTimer(DELAY_TIMER);
+    // __enable_irq();
+
+    // while (1) {
+    //     __NOP(); // wait for interrupt
+    // }
 
     while (1) {
-        __NOP(); // wait for interrupt
+        for (uint32_t i = 0; i < MELODY_LENGTH; i++) {
+            PlayNote(
+                melody[i].frequency,
+                melody[i].durationMs
+            );
+        }
     }
 
     return 0;
