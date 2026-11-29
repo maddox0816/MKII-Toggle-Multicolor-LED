@@ -6,6 +6,7 @@
 #include "../../LP_MSPM0G3507/mspm0g350x_int.h"
 #include "../../LP_MSPM0G3507/tone_pitch.h"
 #include "../../LP_MSPM0G3507/LCD.h"
+#include "uva_background.h"
 
 // Buzzer tone settings
 #define TONE_FREQUENCY  NOTE_A4         
@@ -150,42 +151,47 @@ uint32_t TimerClock;
 
 void ShowNote(uint32_t frequency)
 {
+    const char *label;
     switch (frequency) {
         case NOTE_D4:
-            LCD_DrawString(0, 2, "D4   ", LCD_YELLOW);
+            label = "D4";
             break;
 
         case NOTE_E4:
-            LCD_DrawString(0, 2, "E4   ", LCD_YELLOW);
+            label = "E4";
             break;
 
         case NOTE_G4:
-            LCD_DrawString(0, 2, "G4   ", LCD_YELLOW);
+            label = "G4";
             break;
 
         case NOTE_A4:
-            LCD_DrawString(0, 2, "A4   ", LCD_YELLOW);
+            label = "A4";
             break;
 
         case NOTE_B4:
-            LCD_DrawString(0, 2, "B4   ", LCD_YELLOW);
+            label = "B4";
             break;
 
         case NOTE_D5:
-            LCD_DrawString(0, 2, "D5   ", LCD_YELLOW);
+            label = "D5";
             break;
 
         case NOTE_E5:
-            LCD_DrawString(0, 2, "E5   ", LCD_YELLOW);
+            label = "E5";
             break;
 
         case 0:
-            LCD_DrawString(0, 2, "Rest ", LCD_WHITE);
+            label = "Rest";
             break;
 
         default:
-            LCD_DrawString(0, 2, "?    ", LCD_WHITE);
+            label = "?";
             break;
+    }
+    LCD_FillRect(104, 1, 24, 8, UVA_NAVY);
+    for (uint32_t i = 0; label[i] != '\0'; i++) {
+        LCD_DrawChar(104 + 6 * i, 1, label[i], LCD_WHITE, UVA_NAVY, 1);
     }
 }
 
@@ -198,10 +204,10 @@ void ShowLyric(const char *text)
     int16_t x = (128 - width) / 2;
 
     //clear previous
-    LCD_FillRect(0, 40, 128, 16, LCD_BLACK);
+    LCD_FillRect(0, 110, 128, 18, UVA_NAVY);
     //write next one big
     for (uint32_t i = 0; i < length; i++) {
-        LCD_DrawCharS(x, 40, text[i], LCD_WHITE, LCD_BLACK, size);
+        LCD_DrawChar(x, 111, text[i], LCD_WHITE, UVA_NAVY, size);
         x += 6 * size;
     }
 }
@@ -248,8 +254,12 @@ int main(void)
     InitializeLaunchpad(ClockFrequency);
 
     LCD_Init();
-    LCD_FillScreen(LCD_BLACK);
-    LCD_DrawString(0, 0, "The Good Old Song", LCD_WHITE);
+    // The bitmap stays in flash; the LCD retains it while only text bands update.
+    LCD_DrawBitmap(0, 127, uvaBackground, 128, 128);
+    const char *title = "Good Old Song";
+    for (uint32_t i = 0; title[i] != '\0'; i++) {
+        LCD_DrawChar(1 + 6 * i, 1, title[i], LCD_WHITE, UVA_NAVY, 1);
+    }
 
     // Configure Timer A1 to generate the tone on the buzzer.
     ScalingFactor = (PWMTimerClockConfig.divideRatio + 1) * (PWMTimerClockConfig.prescale + 1);
